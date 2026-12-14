@@ -46,6 +46,45 @@ from integrations.keenable_searcher import KeenableSearcher
 dotenv.load_dotenv()
 logger = logging.getLogger(__name__)
 
+# --- Hookline: global LLM rate limiter -------------------------------------
+# New OpenRouter accounts are capped at ~20 requests/min per model. The template
+# fires many calls concurrently, so throttle every model call (retries included)
+# through one sliding-window limiter. Tune with HOOKLINE_MAX_RPM.
+import time as _time
+from collections import deque as _deque
+
+_HOOKLINE_MAX_RPM = int(os.getenv("HOOKLINE_MAX_RPM", "15"))
+_hookline_calls: "_deque[float]" = _deque()
+_hookline_locks: dict = {}
+
+
+async def _hookline_wait_for_slot() -> None:
+    loop = asyncio.get_running_loop()
+    lock = _hookline_locks.setdefault(id(loop), asyncio.Lock())
+    while True:
+        async with lock:
+            now = _time.monotonic()
+            while _hookline_calls and now - _hookline_calls[0] > 60:
+                _hookline_calls.popleft()
+            if len(_hookline_calls) < _HOOKLINE_MAX_RPM:
+                _hookline_calls.append(now)
+                return
+            wait = 60 - (now - _hookline_calls[0]) + 0.5
+        await asyncio.sleep(wait)
+
+
+_hookline_original_call = GeneralLlm._mockable_direct_call_to_model
+
+
+async def _hookline_rate_limited_call(self, prompt):
+    await _hookline_wait_for_slot()
+    return await _hookline_original_call(self, prompt)
+
+
+GeneralLlm._mockable_direct_call_to_model = _hookline_rate_limited_call
+# ---------------------------------------------------------------------------
+
+
 
 class FallTemplateBot2026(ForecastBot):
     """
