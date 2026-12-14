@@ -1,4 +1,5 @@
 import argparse
+import os
 import asyncio
 import logging
 from datetime import datetime, timezone
@@ -718,17 +719,19 @@ if __name__ == "__main__":
         folder_to_save_reports_to=None,
         skip_previously_forecasted_questions=True,
         extra_metadata_in_explanation=True,
-        # llms={
-        #     "default": GeneralLlm(
-        #         model="openrouter/openai/gpt-4o",
-        #         temperature=0.3,
-        #         timeout=40,
-        #         allowed_tries=2,
-        #     ),
-        #     "summarizer": "openai/gpt-4o-mini",
-        #     "researcher": "asknews/news-summaries",
-        #     "parser": "openai/gpt-4o-mini",
-        # },
+        # Hookline-bot: budget-aware model choice. All calls go through OpenRouter
+        # so one capped key bounds total spend. Override via env vars.
+        llms={
+            "default": GeneralLlm(
+                model=os.getenv("HOOKLINE_FORECAST_MODEL", "openrouter/anthropic/claude-haiku-4.5"),
+                temperature=0.3,
+                timeout=90,
+                allowed_tries=2,
+            ),
+            "summarizer": os.getenv("HOOKLINE_CHEAP_MODEL", "openrouter/anthropic/claude-haiku-4.5"),
+            "researcher": os.getenv("HOOKLINE_RESEARCHER", "openrouter/perplexity/sonar"),
+            "parser": os.getenv("HOOKLINE_CHEAP_MODEL", "openrouter/anthropic/claude-haiku-4.5"),
+        },
     )
 
     # Per-mode tournament URL shown in the summary banner footer. These
