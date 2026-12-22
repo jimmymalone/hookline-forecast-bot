@@ -6,8 +6,15 @@ TOKEN = os.environ["METACULUS_TOKEN"]
 H = {"Authorization": f"Token {TOKEN}", "User-Agent": "hookline-bot-diag"}
 
 def get(url):
-    with urllib.request.urlopen(urllib.request.Request(url, headers=H)) as r:
-        return json.load(r)
+    import time, urllib.error
+    for i in range(6):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=H)) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            print("HTTP", e.code, "retry", i, e.headers.get("Retry-After"))
+            time.sleep(int(e.headers.get("Retry-After") or 0) or 15 * (i + 1))
+    raise SystemExit("gave up")
 
 rows, url = [], "https://www.metaculus.com/api/posts/?tournaments=minibench&limit=100&with_cp=false"
 while url:
