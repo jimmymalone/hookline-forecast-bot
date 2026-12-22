@@ -3,7 +3,7 @@ name: Forecast on new AI tournament questions
 on:
   workflow_dispatch:
   schedule:
-    - cron: "17 */2 * * *" # every 2 hours (MiniBench warm-up; already-forecast questions are skipped)
+    - cron: "7,27,47 * * * *" # every 20 min: GitHub drops many scheduled runs and MiniBench questions open for short windows; runs with no new questions cost nothing
 
 # Add concurrency group to prevent parallel runs
 concurrency:
