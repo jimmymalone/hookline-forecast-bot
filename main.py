@@ -736,12 +736,12 @@ if __name__ == "__main__":
     parser.add_argument(
         "--mode",
         type=str,
-        choices=["tournament", "metaculus_cup", "test_questions"],
+        choices=["tournament", "metaculus_cup", "test_questions", "custom"],
         default="tournament",
         help="What to forecast on (default: tournament)",
     )
     args = parser.parse_args()
-    run_mode: Literal["tournament", "metaculus_cup", "test_questions"] = args.mode
+    run_mode: Literal["tournament", "metaculus_cup", "test_questions", "custom"] = args.mode
 
     check_environment(strict=True)
     publish_to_metaculus = True
@@ -813,6 +813,17 @@ if __name__ == "__main__":
             template_bot.forecast_on_tournament(
                 client.CURRENT_METACULUS_CUP_ID, return_exceptions=True
             )
+        )
+    elif run_mode == "custom":
+        # One-off contests (e.g. ACX/Metaculus 2027). HOOKLINE_TOURNAMENT is the
+        # project slug or numeric id; HOOKLINE_REFORECAST=1 updates old forecasts.
+        target = os.environ["HOOKLINE_TOURNAMENT"]
+        target = int(target) if target.isdigit() else target
+        template_bot.skip_previously_forecasted_questions = (
+            os.getenv("HOOKLINE_REFORECAST", "0") != "1"
+        )
+        forecast_reports = asyncio.run(
+            template_bot.forecast_on_tournament(target, return_exceptions=True)
         )
     elif run_mode == "test_questions":
         # The bot-testing-area tournament contains all question types and is
